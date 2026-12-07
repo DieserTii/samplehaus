@@ -81,7 +81,7 @@ private var introDone = false
 internal fun OpeningIntro(app: AppState) {
     // Settings → Display → Opening animation, off: the page at once (it is ready under the animation anyway)
     if (introDone || app.store.settings.value.noIntro) return
-    val word = "TubeHaus"
+    val word = "SampleHaus"
     val mark = remember { Animatable(0f) }
     val slide = remember { Animatable(0f) }
     val letters = remember { List(word.length) { Animatable(0f) } }
@@ -156,7 +156,7 @@ fun Logo(modifier: Modifier = Modifier) {
         }
         else HouseMark(Modifier.size(width = 26.dp, height = 22.dp))
         Spacer(Modifier.width(6.dp))
-        Text("TubeHaus", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, letterSpacing = (-0.6).sp)
+        Text("SampleHaus", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, letterSpacing = (-0.6).sp)
     }
 }
 

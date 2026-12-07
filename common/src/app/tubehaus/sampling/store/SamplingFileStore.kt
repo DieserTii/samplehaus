@@ -6,6 +6,7 @@ import app.tubehaus.engine.writeText
 import app.tubehaus.sampling.model.SyncPayload
 import app.tubehaus.sampling.model.samplingJson
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
@@ -14,11 +15,15 @@ import kotlinx.coroutines.flow.onEach
 import okio.Path
 
 /**
- * JSON-Datei-Persistenz im Stil von data/Store.kt: liest sampling.json beim
- * Anlegen und schreibt Aenderungen debounced zurueck. Die Helfer readTextOrNull
- * und writeText kommen aus engine/Files.kt (okio, laeuft auf allen Plattformen).
+ * JSON-Datei-Persistenz im Stil von data/Store.kt: liest sampling.json beim Anlegen und
+ * schreibt Aenderungen debounced zurueck; die Einstellungen liegen in sampling-settings.json.
+ * Die Helfer readTextOrNull und writeText kommen aus engine/Files.kt (okio, laeuft ueberall).
  */
-class SamplingFileStore(file: Path, scope: CoroutineScope) {
+@OptIn(FlowPreview::class)
+class SamplingFileStore(private val dir: Path, scope: CoroutineScope) {
+
+    private val file = dir / "sampling.json"
+    private val settingsFile = dir / "sampling-settings.json"
 
     private val initial: SyncPayload = try {
         file.readTextOrNull()?.takeIf { it.isNotBlank() }
@@ -36,6 +41,22 @@ class SamplingFileStore(file: Path, scope: CoroutineScope) {
     init {
         pending.drop(1).debounce(500).onEach { p -> if (p != null) write(p) }.launchIn(scope)
     }
+
+    /** die Einstellungen des Moduls (Vault, Ordner, Vorlage, Sync) */
+    val settings = MutableStateFlow(loadSettings())
+
+    fun saveSettings(s: SamplingSettings) {
+        settings.value = s
+        try {
+            settingsFile.writeText(samplingJson.encodeToString(SamplingSettings.serializer(), s))
+        } catch (e: Exception) {
+            // der naechste Aufruf schreibt erneut
+        }
+    }
+
+    private fun loadSettings(): SamplingSettings = try {
+        settingsFile.readTextOrNull()?.let { samplingJson.decodeFromString(SamplingSettings.serializer(), it) }
+    } catch (e: Exception) { null } ?: SamplingSettings()
 
     fun nowMs(): Long = Sys.nowMs()
 

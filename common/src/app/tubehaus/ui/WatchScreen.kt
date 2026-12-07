@@ -2,6 +2,7 @@ package app.tubehaus.ui
 
 import app.tubehaus.engine.Dislikes
 import app.tubehaus.engine.Details
+import app.tubehaus.sampling.ui.SamplingPanel
 import app.tubehaus.sampling.ui.SamplingSheet
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ModalBottomSheet
@@ -92,7 +93,8 @@ fun WatchScreen(app: AppState) {
         return
     }
     val set = app.store.settings.value
-    val token = pb.details?.commentsToken?.takeIf { !set.hideComments }
+    // SampleHaus: die Kommentare sind aus; der Platz unter dem Video gehoert den Samples
+    val token: String? = null
     val hasRelated = !set.hideRelated || pb.queue.isNotEmpty()
     // the comments open beside (wide) or under (phone) the video, which keeps playing
     var side by remember(v.id) { mutableStateOf(if (hasRelated && set.sideTab != "comments") "next" else "comments") }
@@ -706,8 +708,8 @@ private fun Actions(app: AppState, v: Video, has: (String) -> Boolean) {
         videoId = v.id,
         source = "tubehaus",
         title = pb.details?.title ?: v.title,
-        positionSec = app.player.state.value.positionMs / 1000.0,
-        speed = app.player.state.value.speed,
+        positionMs = { app.player.state.value.positionMs },
+        speed = { app.player.state.value.speed },
         topTags = app.sampling.store.topTags(),
         nowMillis = { app.sampling.nowMs() },
         onDismiss = { samplingOpen = false },
@@ -748,4 +750,6 @@ internal fun LazyListScope.under(app: AppState, v: Video, flush: Boolean = false
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
         }
     }
+    // die Samples zu diesem Video: Notizen, Marker, Bearbeiten und Loeschen, direkt unter dem Video
+    item { SamplingPanel(app, v.id, v.title) }
 }

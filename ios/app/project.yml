@@ -1,7 +1,7 @@
 # XcodeGen: `xcodegen generate` here makes TubeHaus.xcodeproj (not kept in git).
 # The Kotlin side is built first (./gradlew :ios:linkReleaseFrameworkIosArm64) and its
 # TubeHausKit.framework copied to ios/build/kit (the workflow does both).
-name: TubeHaus
+name: SampleHaus
 options:
   deploymentTarget:
     iOS: "16.0"
@@ -10,7 +10,7 @@ settings:
     # the app's bundle id; the share extension's is this + ".share"
     APP_BUNDLE_ID: io.github.biolend83.tubehaus
 targets:
-  TubeHaus:
+  SampleHaus:
     type: application
     platform: iOS
     sources:
@@ -36,7 +36,7 @@ targets:
       - path: ../../common/fonts/Pretendard-OFL.txt
         buildPhase: resources
     dependencies:
-      - target: TubeHausShare
+      - target: SampleHausShare
       - framework: ../build/kit/TubeHausKit.framework
         embed: false
       # comment translation (iOS 18+): linked weakly so the app still opens on iOS 16 and 17,
@@ -46,7 +46,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
-        PRODUCT_NAME: TubeHaus
+        PRODUCT_NAME: SampleHaus
         INFOPLIST_FILE: Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -56,7 +56,7 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
   # "Share → TubeHaus" from the YouTube app or Safari: the link opens in the app (tubehaus://open?url=…)
-  TubeHausShare:
+  SampleHausShare:
     type: app-extension
     platform: iOS
     sources:
@@ -78,7 +78,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).share
-        PRODUCT_NAME: TubeHausShare
+        PRODUCT_NAME: SampleHausShare
         INFOPLIST_FILE: Share/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"

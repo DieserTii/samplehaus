@@ -62,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.tubehaus.sampling.ui.parseTimestamp
+import app.tubehaus.sampling.ui.sampleSongKey
 
 /** the seek bar: gaps between chapters, and while dragging the picture, chapter and time at that point */
 @Composable
@@ -77,7 +79,11 @@ internal fun SeekBar(app: AppState, st: PlayerState, dragging: Float?, onDrag: (
         buffered = if (live && st.durationMs - st.positionMs < 30_000) 1f else (st.bufferedMs.toFloat() / st.durationMs).coerceIn(0f, 1f),
         color = Red, onDrag = onDrag, onDone = onDone,
         modifier = Modifier.fillMaxWidth(),
-        marks = chapters.drop(1).map { it.startMs.toFloat() / st.durationMs },
+        // Kapitelmarken und die Sampling-Notizen dieses Videos als Punkte auf der Leiste
+        marks = chapters.drop(1).map { it.startMs.toFloat() / st.durationMs } +
+            app.sampling.store.data.value.history[sampleSongKey(app.playback.video?.id ?: "")].orEmpty()
+                .mapNotNull { parseTimestamp(it.timestamp) }
+                .map { it * 1000f / st.durationMs },
         heat = heat?.points ?: emptyList(),
         spans = if (live || !app.store.settings.value.sponsor) emptyList() else app.playback.segments.map { s ->
             (s.startMs.toFloat() / st.durationMs)..(s.endMs.toFloat() / st.durationMs) to Color(SponsorBlock.color(s.category))

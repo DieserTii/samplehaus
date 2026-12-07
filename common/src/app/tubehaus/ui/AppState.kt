@@ -79,8 +79,8 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
     /** another window of the app: the library is the first one's, the start-up things (updates, sync, who is watching) are left to it */
     val extra get() = parent != null
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    /** Sample-Notes: Notizen dieses Geraets (sampling.json im Datenordner) */
-    val sampling = SamplingFileStore(platform.dataDir / "sampling.json", scope)
+    /** Sample-Notes: Notizen dieses Geraets (sampling.json + sampling-settings.json im Datenordner) */
+    val sampling = SamplingFileStore(platform.dataDir, scope)
     /** F5: bumped to build the page again, which loads it afresh */
     val reload = androidx.compose.runtime.mutableIntStateOf(0)
     val stack = mutableStateListOf<Screen>(if (store.settings.value.homeOff) Screen.Subs else Screen.Home)

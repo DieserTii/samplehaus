@@ -19,8 +19,9 @@ fun SamplingSheet(
     videoId: String,
     source: String,
     title: String,
-    positionSec: Double,
-    speed: Float,
+    /** die Position des Players jetzt (beim Öffnen vorbelegt, der Knopf "Jetzt" holt sie frisch) */
+    positionMs: () -> Long,
+    speed: () -> Float,
     topTags: List<String>,          // 10 haeufigste Tags aus dem Store
     nowMillis: () -> Long,
     onDismiss: () -> Unit,
@@ -31,13 +32,19 @@ fun SamplingSheet(
     var tagInput by remember { mutableStateOf("") }
     var bpm by remember { mutableStateOf("") }
     var musicKey by remember { mutableStateOf("") }
+    // der Timestamp: vorbelegt mit der aktuellen Position, frei editierbar (m:ss oder h:mm:ss)
+    var ts by remember { mutableStateOf(formatStamp(positionMs() / 1000.0)) }
     val selectedTags = remember { mutableStateListOf<String>() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text("Bei " + formatTime(positionSec) + " - " + formatSpeed(speed),
-                 style = MaterialTheme.typography.bodySmall)
+
+            OutlinedTextField(ts, { ts = it }, label = { Text("Timestamp") }, singleLine = true,
+                supportingText = { Text("m:ss oder h:mm:ss") },
+                trailingIcon = {
+                    TextButton(onClick = { ts = formatStamp(positionMs() / 1000.0) }) { Text("Jetzt") }
+                })
 
             // Tag-Chips: haeufigste Tags, Live-Filter beim Tippen
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -70,10 +77,11 @@ fun SamplingSheet(
                                 createdAt = now,
                                 updatedAt = now,
                                 title = title,
-                                timestamp = formatTime(positionSec),
+                                timestamp = ts.trim().ifBlank { formatStamp(positionMs() / 1000.0) },
                                 bpm = bpm, musicKey = musicKey,
-                                speed = formatSpeed(speed),
-                                tags = selectedTags.joinToString(","),
+                                speed = formatSpeed(speed()),
+                                tags = selectedTags.joinToString(",") +
+                                    (tagInput.trim().takeIf { it.isNotEmpty() }?.let { (if (selectedTags.isNotEmpty()) "," else "") + it } ?: ""),
                                 notes = notes,
                                 related = source,
                                 url = "https://youtu.be/" + videoId,
@@ -82,21 +90,12 @@ fun SamplingSheet(
                         onDismiss()
                     }
                 }) { Text("Speichern") }
-                OutlinedButton(onClick = { /* Phase 3: Analyse-Start */ }) { Text("BPM/Key") }
-                OutlinedButton(onClick = { /* Obsidian-Export, sobald die Settings vault/folder haben */ }) {
-                    Text("Obsidian")
-                }
             }
         }
     }
 }
 
-private fun formatTime(sec: Double): String {
-    val s = sec.toInt(); val h = s / 3600; val m = (s % 3600) / 60; val r = s % 60
-    return if (h > 0) "$h:" + "%02d:%02d".format(m, r) else "$m:" + "%02d".format(r)
-}
-
-private fun formatSpeed(speed: Float): String = ((speed * 100).toInt() / 100.0) + "x"
+internal fun formatSpeed(speed: Float): String = "${(speed * 100).toInt() / 100.0}x"
 
 private fun newId(now: Long): String =
     "n" + now.toString(36) + Random.nextInt(0x10000, 0xFFFFF).toString(36)

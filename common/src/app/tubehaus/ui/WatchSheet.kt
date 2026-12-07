@@ -230,7 +230,8 @@ fun WatchSheet(app: AppState, expanded: Boolean, barPx: Int) {
 private fun PhoneBody(app: AppState, v: Video, list: androidx.compose.foundation.lazy.LazyListState) {
     val pb = app.playback
     val set = app.store.settings.value
-    val token = pb.details?.commentsToken?.takeIf { !set.hideComments }
+    // SampleHaus: keine Kommentare mehr auf dem Telefon; die Samples stehen unter dem Video
+    val token: String? = null
     var commentsOpen by remember(v.id) { mutableStateOf(false) }
     var transcriptOpen by remember(v.id) { mutableStateOf(false) }
     // the description too slides up over the space under the video, which stays in sight and playing
