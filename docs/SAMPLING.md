@@ -1,0 +1,23 @@
+# Sampling-Modul (SampleHaus, Phase 1)
+
+Sample-Notes-Funktionen (Notizen, Tags, Vorlagen, Tombstone-Sync, Obsidian-Export)
+als Module fuer die TubeHaus-App. Basis: ios-app-Branch, AGPL-3.0.
+
+| Datei | Zweck |
+|---|---|
+| common/src/app/tubehaus/sampling/model/SamplingNote.kt | Datenmodell, kanonisches Format wie sync.js der Erweiterung |
+| common/src/app/tubehaus/sampling/store/SamplingMerge.kt | Merge-Regeln aus sync.js (kommutativ, Tombstones) |
+| common/src/app/tubehaus/sampling/store/SamplingStore.kt | lokaler State + Persistenz-Hook |
+| common/src/app/tubehaus/sampling/store/SamplingFileStore.kt | JSON-Datei-Persistenz im Stil von data/Store.kt |
+| common/src/app/tubehaus/sampling/sync/ServerSyncClient.kt | Sync mit der eigenen TubeHaus-Instanz |
+| common/src/app/tubehaus/sampling/sync/ObsidianExport.kt | Export via obsidian://advanced-uri |
+| common/src/app/tubehaus/sampling/ui/SamplingSheet.kt | Compose-Sheet fuer den WatchScreen |
+| docs/sampling-sync-server.mjs | Skizze Server-Endpunkt POST /api/sampling/sync |
+
+Die Erweiterungsseite (sync-server.js) liegt im Repo DieserTii/sample-notes, Branch SampleHaus.
+Wichtig: Die ID-Bildungsformel fuer Altdaten (cyrb53 in sync.js) ist eingefroren
+und darf beim Port nicht veraendert werden.
+
+Noch offen (Phase 1 fuer Kompilierung): Persistenz-IO aus dem Plattformteil an
+SamplingFileStore anbinden, SamplingSheet in WatchScreen.kt einhaengen,
+openExternalUri-Actual fuer iOS ergaenzen.
