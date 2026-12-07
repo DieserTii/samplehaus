@@ -18,6 +18,10 @@ Die Erweiterungsseite (sync-server.js) liegt im Repo DieserTii/sample-notes, Bra
 Wichtig: Die ID-Bildungsformel fuer Altdaten (cyrb53 in sync.js) ist eingefroren
 und darf beim Port nicht veraendert werden.
 
-Noch offen (Phase 1 fuer Kompilierung): Persistenz-IO aus dem Plattformteil an
-SamplingFileStore anbinden, SamplingSheet in WatchScreen.kt einhaengen,
-openExternalUri-Actual fuer iOS ergaenzen.
+Verdrahtet: SamplingFileStore haengt in AppState (app.sampling, sampling.json im
+Datenordner), der WatchScreen hat einen Sample-Chip mit SamplingSheet,
+ObsidianExport nutzt Platform.openExternal (kein expect/actual noetig).
+
+Noch offen: Kompilieren und testen (Gradle-Build), Obsidian-Button im Sheet an
+Settings-Felder vault/folder anbinden, Sync-Endpunkt am Server (Skizze in
+docs/sampling-sync-server.mjs) und sync-server.js in der Erweiterung aktivieren.
