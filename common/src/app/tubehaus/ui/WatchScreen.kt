@@ -2,6 +2,7 @@ package app.tubehaus.ui
 
 import app.tubehaus.engine.Dislikes
 import app.tubehaus.engine.Details
+import app.tubehaus.sampling.ui.SamplingSheet
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -644,6 +645,7 @@ private fun Actions(app: AppState, v: Video, has: (String) -> Boolean) {
     val disliked = v.id in lib.dislikes
     val saved = lib.wl.any { it.id == v.id }
     var pick by remember { mutableStateOf(false) }
+    var samplingOpen by remember { mutableStateOf(false) }
     val calm = app.store.settings.value.calm
     // the dislike count YouTube hides: Return YouTube Dislike's estimate
     var votes by remember(v.id) { mutableStateOf<Dislikes.Votes?>(null) }
@@ -695,8 +697,21 @@ private fun Actions(app: AppState, v: Video, has: (String) -> Boolean) {
         }
         if (has("download") && !v.live && app.platform.canDownload) item { DownloadChip(app, v) }
         if (!pb.stream?.captions.isNullOrEmpty() && !app.platform.tv) item { ActionChip(Sym.Transcript.outline, tr("Transcript")) { pb.transcriptAsked = true } }
+        // Sample-Notes: Notiz zum laufenden Video erfassen
+        item { ActionChip(Sym.Lyrics.outline, tr("Sample")) { samplingOpen = true } }
     }
     if (pick) PlaylistPicker(v, app) { pick = false }
+    if (samplingOpen) SamplingSheet(
+        store = app.sampling.store,
+        videoId = v.id,
+        source = "tubehaus",
+        title = pb.details?.title ?: v.title,
+        positionSec = app.player.state.value.positionMs / 1000.0,
+        speed = app.player.state.value.speed,
+        topTags = app.sampling.store.topTags(),
+        nowMillis = { app.sampling.nowMs() },
+        onDismiss = { samplingOpen = false },
+    )
 }
 
 /** Download → the percentage while it saves → Downloaded (it plays without internet) */
