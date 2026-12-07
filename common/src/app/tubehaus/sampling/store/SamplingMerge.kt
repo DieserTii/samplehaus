@@ -42,8 +42,8 @@ object SamplingMerge {
             }
         }
         val mergedTombs = HashMap(tombstones)
-        for ((_, list) in a) for (n in list) mergedTombs.putIfAbsent(n.id, 0)
-        for ((_, list) in b) for (n in list) mergedTombs.putIfAbsent(n.id, 0)
+        for ((_, list) in a) for (n in list) if (n.id !in mergedTombs) mergedTombs[n.id] = 0
+        for ((_, list) in b) for (n in list) if (n.id !in mergedTombs) mergedTombs[n.id] = 0
         return out to mergedTombs
     }
 

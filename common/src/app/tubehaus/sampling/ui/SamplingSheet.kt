@@ -91,12 +91,14 @@ fun SamplingSheet(
     }
 }
 
+private fun pad2(n: Int): String = if (n < 10) "0$n" else "$n"
+
 private fun formatTime(sec: Double): String {
     val s = sec.toInt(); val h = s / 3600; val m = (s % 3600) / 60; val r = s % 60
-    return if (h > 0) "$h:" + "%02d:%02d".format(m, r) else "$m:" + "%02d".format(r)
+    return if (h > 0) "$h:" + pad2(m) + ":" + pad2(r) else "$m:" + pad2(r)
 }
 
-private fun formatSpeed(speed: Float): String = ((speed * 100).toInt() / 100.0) + "x"
+private fun formatSpeed(speed: Float): String = "${(speed * 100).toInt() / 100.0}x"
 
 private fun newId(now: Long): String =
     "n" + now.toString(36) + Random.nextInt(0x10000, 0xFFFFF).toString(36)

@@ -18,7 +18,7 @@ import okio.Path
  * Anlegen und schreibt Aenderungen debounced zurueck. Die Helfer readTextOrNull
  * und writeText kommen aus engine/Files.kt (okio, laeuft auf allen Plattformen).
  */
-class SamplingFileStore(file: Path, scope: CoroutineScope) {
+class SamplingFileStore(private val file: Path, scope: CoroutineScope) {
 
     private val initial: SyncPayload = try {
         file.readTextOrNull()?.takeIf { it.isNotBlank() }
