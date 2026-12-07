@@ -1,50 +1,47 @@
 package app.tubehaus.sampling.store
 
+import app.tubehaus.engine.Sys
+import app.tubehaus.engine.readTextOrNull
+import app.tubehaus.engine.writeText
 import app.tubehaus.sampling.model.SyncPayload
 import app.tubehaus.sampling.model.samplingJson
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.CoroutineScope
+import okio.Path
 
 /**
- * JSON-Datei-Persistenz im Stil von data/Store.kt: schreibt das SyncPayload
- * debounced in eine Datei und liest es beim Start zurueck.
- *
- * Die eigentliche Datei-IO (readText/writeText) kommt aus dem Plattformteil:
- * entweder ueber die expect/actual-Helfer der App oder ueber denselben Pfad,
- * den data/Store.kt fuer seine Personen-Dateien nutzt (TODO beim Einhaengen).
+ * JSON-Datei-Persistenz im Stil von data/Store.kt: liest sampling.json beim
+ * Anlegen und schreibt Aenderungen debounced zurueck. Die Helfer readTextOrNull
+ * und writeText kommen aus engine/Files.kt (okio, laeuft auf allen Plattformen).
  */
-class SamplingFileStore(
-    private val scope: CoroutineScope,
-    private val readFile: suspend () -> String?,
-    private val writeFile: suspend (String) -> Unit,
-) {
-    val store = SamplingStore { /* ersetzt weiter unten */ }
-    private var dirty = true
+class SamplingFileStore(file: Path, scope: CoroutineScope) {
 
-    suspend fun load(): SamplingStore {
-        val text = readFile()
-        val payload = if (text.isNullOrBlank()) SyncPayload(emptyMap(), emptyMap())
-        else samplingJson.decodeFromString(SyncPayload.serializer(), text)
-        store.load(payload)
-        return store
+    private val initial: SyncPayload = try {
+        file.readTextOrNull()?.takeIf { it.isNotBlank() }
+            ?.let { samplingJson.decodeFromString(SyncPayload.serializer(), it) }
+    } catch (e: Exception) {
+        // eine unlesbare Datei bleibt liegen, statt sie mit nichts zu ueberschreiben
+        null
+    } ?: SyncPayload(emptyMap(), emptyMap())
+
+    private val pending = MutableStateFlow<SyncPayload?>(null)
+
+    /** ueber AppState erreichbar: app.sampling.store */
+    val store = SamplingStore { payload -> pending.value = payload }
+
+    init {
+        pending.drop(1).debounce(500).onEach { p -> if (p != null) write(p) }.launchIn(scope)
     }
 
-    /** Debounced Speichern im Stil von Store.kt. */
-    fun startAutoSave() {
-        store.data
-            .drop(1)
-            .debounce(500)
-            .onEach { dirty = true; writeIfDirty() }
-            .launchIn(scope)
-    }
+    fun nowMs(): Long = Sys.nowMs()
 
-    private suspend fun writeIfDirty() {
-        if (!dirty) return
-        dirty = false
-        writeFile(samplingJson.encodeToString(SyncPayload.serializer(), store.data.value))
+    private fun write(p: SyncPayload) = try {
+        file.writeText(samplingJson.encodeToString(SyncPayload.serializer(), p))
+    } catch (e: Exception) {
+        // der naechste Eintrag (oder App-Start) schreibt erneut
     }
 }

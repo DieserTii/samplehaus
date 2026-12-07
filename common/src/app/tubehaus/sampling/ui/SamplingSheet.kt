@@ -83,7 +83,7 @@ fun SamplingSheet(
                     }
                 }) { Text("Speichern") }
                 OutlinedButton(onClick = { /* Phase 3: Analyse-Start */ }) { Text("BPM/Key") }
-                OutlinedButton(onClick = { /* Obsidian-Export + inObsidian markieren */ }) {
+                OutlinedButton(onClick = { /* Obsidian-Export, sobald die Settings vault/folder haben */ }) {
                     Text("Obsidian")
                 }
             }
@@ -96,7 +96,7 @@ private fun formatTime(sec: Double): String {
     return if (h > 0) "$h:" + "%02d:%02d".format(m, r) else "$m:" + "%02d".format(r)
 }
 
-private fun formatSpeed(speed: Float): String = "${(speed * 100).toInt() / 100.0}x"
+private fun formatSpeed(speed: Float): String = ((speed * 100).toInt() / 100.0) + "x"
 
 private fun newId(now: Long): String =
     "n" + now.toString(36) + Random.nextInt(0x10000, 0xFFFFF).toString(36)

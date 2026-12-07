@@ -2,10 +2,9 @@ package app.tubehaus.sampling.sync
 
 import app.tubehaus.sampling.model.SamplingNote
 
-/** expect/actual: iosActual ruft UIApplication.shared.open(uri) auf. */
-expect fun openExternalUri(uri: String): Boolean
-
 class ObsidianExporter(
+    /** wie die Plattform externe Adressen oeffnet: app.platform::openExternal */
+    private val open: (String) -> Unit,
     private val vault: String,
     private val folder: String = "Sampling-Inbox",
     private val template: String = DEFAULT_TEMPLATE,
@@ -34,16 +33,18 @@ class ObsidianExporter(
             "&filepath=${percentEncode("$folder/$fileName")}&data=$body"
     }
 
-    fun export(note: SamplingNote, fileName: String): Boolean =
-        openExternalUri(uriFor(note, fileName))
+    fun export(note: SamplingNote, fileName: String) {
+        open(uriFor(note, fileName))
+    }
 
-    /** Common-Main-kompatibles Percent-Encoding (kein java.net im Common-Code). */
+    /** Common-Main-kompatibles Percent-Encoding (kein java.net im Common-Code) */
     private fun percentEncode(s: String): String = buildString {
         for (b in s.encodeToByteArray()) {
             val c = b.toInt() and 0xFF
-            if (c in 0x30..0x39 || c in 0x41..0x5A || c in 0x61..0x7A || c == 0x2D || c == 0x5F || c == 0x2E || c == 0x7E) {
-                append(c.toChar())
-            } else {
+            if (c in 0x30..0x39 || c in 0x41..0x5A || c in 0x61..0x7A ||
+                c == 0x2D || c == 0x5F || c == 0x2E || c == 0x7E
+            ) append(c.toChar())
+            else {
                 append('%')
                 append((c shr 4).toString(16).uppercase())
                 append((c and 0xF).toString(16).uppercase())

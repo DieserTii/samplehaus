@@ -1,25 +1,35 @@
 package app.tubehaus.sampling.store
 
+import app.tubehaus.sampling.model.SamplingNote
 import app.tubehaus.sampling.model.SyncPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Lokale Haltung der Notizen. Die Persistenz wird als Lambda injiziert und im
- * Plattformteil bzw. an data/Store.kt angebunden (siehe SamplingFileStore).
+ * Lokale Haltung der Notizen. Die Persistenz wird als Lambda injiziert
+ * (SamplingFileStore); die API bleibt gleich.
  */
 class SamplingStore(private val persist: suspend (SyncPayload) -> Unit) {
 
     private val _data = MutableStateFlow(SyncPayload(emptyMap(), emptyMap()))
     val data get() = _data
 
-    suspend fun load(payload: SyncPayload) {
+    fun load(payload: SyncPayload) {
         _data.value = payload
     }
 
-    fun notesFor(songKey: String): List<app.tubehaus.sampling.model.SamplingNote> =
+    fun notesFor(songKey: String): List<SamplingNote> =
         _data.value.history[songKey].orEmpty()
 
-    suspend fun upsert(note: app.tubehaus.sampling.model.SamplingNote) {
+    /** die zehn meistgenutzten Tags, fuer die Chips im SamplingSheet */
+    fun topTags(limit: Int = 10): List<String> =
+        _data.value.history.values.asSequence().flatten()
+            .flatMap { n -> n.tags.split(',', ' ') }
+            .map { it.trim() }.filter { it.isNotEmpty() }
+            .groupingBy { it.lowercase() }.eachCount()
+            .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .take(limit).map { it.key }
+
+    suspend fun upsert(note: SamplingNote) {
         val current = _data.value
         val list = current.history[note.songKey].orEmpty().filterNot { it.id == note.id }
         val merged = current.copy(
@@ -28,7 +38,7 @@ class SamplingStore(private val persist: suspend (SyncPayload) -> Unit) {
         apply(merged)
     }
 
-    suspend fun delete(note: app.tubehaus.sampling.model.SamplingNote, now: Long) {
+    suspend fun delete(note: SamplingNote, now: Long) {
         val (history, tombs) = SamplingMerge.delete(
             _data.value.history, _data.value.tombstones, note, now
         )
