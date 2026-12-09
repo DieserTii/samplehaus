@@ -750,6 +750,30 @@ private fun SettingsRows(
                 }
             }
         }
+        // ------------------------------------------------------------------ SampleHaus (Sampling → Obsidian)
+        r.group("integrations", "SampleHaus " + tr("Sampling"))
+        r.row("integrations", "SampleHaus obsidian vault sampling notes") {
+            var text by remember { mutableStateOf(s.obsidianVault) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(tr("Obsidian vault"), style = MaterialTheme.typography.bodyLarge)
+                Text(tr("Empty = the vault Obsidian last used"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(text, { t2 ->
+                    text = t2.take(200)
+                    set { it.copy(obsidianVault = text.trim()) }
+                }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true)
+            }
+        }
+        r.row("integrations", "SampleHaus obsidian folder sampling inbox") {
+            var text by remember { mutableStateOf(s.obsidianFolder) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(tr("Obsidian folder"), style = MaterialTheme.typography.bodyLarge)
+                Text(tr("Where the sample notes land inside the vault"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(text, { t2 ->
+                    text = t2.take(200)
+                    set { it.copy(obsidianFolder = text.trim().ifEmpty { "Sampling-Inbox" }) }
+                }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true)
+            }
+        }
         // ------------------------------------------------------------------ wellbeing
         r.row("wellbeing", tr("Watch time") + " stats statistics recap") {
             val st by app.store.stats.state.collectAsState()
