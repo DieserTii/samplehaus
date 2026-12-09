@@ -1,6 +1,8 @@
 package app.tubehaus.ios
 
+import app.tubehaus.ui.AppLog
 import app.tubehaus.ui.Platform
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import okio.Path
@@ -21,6 +23,7 @@ import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
+import platform.UIKit.UIPasteboard
 import platform.UIKit.UIScreen
 import platform.UIKit.UIViewController
 import platform.UIKit.popoverPresentationController
@@ -35,6 +38,9 @@ class IosPlatform : Platform {
     override val dataDir: Path = folder(NSApplicationSupportDirectory) / "tubehaus"
     override val cacheDir: Path = folder(NSCachesDirectory)
     override val touch = true
+    /** SampleHaus: iOS dekodiert Audio offline (die Farbwelle) und meldet über IosNet, ob WLAN (nicht Mobilfunk) verbunden ist */
+    override val canWaveform = true
+    override val onWifi: Boolean get() = IosNet.onWifi
 
     init {
         // what nothing else plays: SABR from a hidden page on www.youtube.com, its formats kept in Caches while they play;
@@ -64,6 +70,28 @@ class IosPlatform : Platform {
     override val player = IosPlayer()
     override val canPip: Boolean get() = platform.AVKit.AVPictureInPictureController.isPictureInPictureSupported()
     override fun startPip() = player.startPip()
+    /** SampleHaus: [seconds] Mono-PCM ab [positionMs] aus dem laufenden Video, offline aus seinem Audio-Format geladen */
+    override suspend fun extractAudio(positionMs: Long, seconds: Int, onProgress: (Int) -> Unit): app.tubehaus.sampling.analyze.CapturedAudio? {
+        val s = player.samplingStream() ?: run {
+            // ohne Stream lief die Extraktion gar nicht, und die Anzeige blieb ohne Grund
+            IosAudioTap.note("der Player hat kein Video geladen (Stream fehlt)")
+            AppLog.log("audio", "kein Stream im Player (samplingStream null)")
+            return null
+        }
+        return IosAudioTap.extract(s, positionMs, seconds, onProgress)
+            ?.let { app.tubehaus.sampling.analyze.CapturedAudio(it.samples, it.rate) }
+    }
+    override val lastExtractError: String get() = IosAudioTap.lastError
+    /** SampleHaus: das eigene Zeichen (logo.png im Bundle, dasselbe Bild wie das App-Icon), als Bitmap */
+    override val logoBitmap: androidx.compose.ui.graphics.ImageBitmap? by lazy {
+        // wie die Schrift: die Datei aus dem Bunde lesen und in ein Byte-Feld kopieren
+        val path = platform.Foundation.NSBundle.mainBundle.pathForResource("logo", "png") ?: return@lazy null
+        val d = NSData.create(contentsOfFile = path) ?: return@lazy null
+        val data = ByteArray(d.length.toInt())
+        if (data.isEmpty()) return@lazy null
+        data.usePinned { platform.posix.memcpy(it.addressOf(0), d.bytes, d.length) }
+        runCatching { org.jetbrains.skia.Image.makeFromEncoded(data).toComposeImageBitmap() }.getOrNull()
+    }
     /** AirPlay instead of Google Cast: the system's list of TVs */
     override val airplay: (@androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit)? = { m -> AirPlayButton(m, player) }
 
@@ -101,6 +129,12 @@ class IosPlatform : Platform {
 
     override fun share(title: String, url: String): Boolean {
         present(UIActivityViewController(activityItems = listOf(url), applicationActivities = null))
+        return true
+    }
+
+    /** SampleHaus: Backups gehen als Text in die Zwischenablage, Advanced URI legt daraus die Datei im Vault an */
+    override fun copyToClipboard(text: String): Boolean {
+        UIPasteboard.generalPasteboard().string = text
         return true
     }
 

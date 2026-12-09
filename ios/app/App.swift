@@ -4,7 +4,7 @@ import TubeHausKit
 // The whole app is Kotlin + Compose (TubeHausKit); this only puts it in a window.
 @main
 struct TubeHausApp: App {
-    init() { setUpCommentTranslation() }
+    init() { setUpCommentTranslation(); setUpAudioTap() }
 
     @StateObject private var bars = Bars()
 
@@ -17,7 +17,7 @@ struct TubeHausApp: App {
                 .animation(.easeInOut(duration: 0.2), value: bars.hidden)
                 // a link shared to TubeHaus (Share/ShareViewController.swift)
                 .onOpenURL { url in
-                    guard url.scheme == "tubehaus",
+                    guard url.scheme == "samplehaus",
                           let link = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                               .queryItems?.first(where: { $0.name == "url" })?.value
                     else { return }

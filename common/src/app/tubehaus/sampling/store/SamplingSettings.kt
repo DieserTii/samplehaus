@@ -15,4 +15,8 @@ data class SamplingSettings(
     val serverUrl: String = "",
     /** Sync-Token aus den Server-Einstellungen */
     val token: String = "",
+    /** Tonart-Schreibweise wie im Plugin: "both" = Am (8A), "name" = Am, "camelot" = 8A */
+    val keyFormat: String = "both",
+    /** Tempo-Erkennung bevorzugt wie im Plugin: "hiphop" ~90, "default" ~100, "dance" ~128 BPM */
+    val bpmRange: String = "default",
 )

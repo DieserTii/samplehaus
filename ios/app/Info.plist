@@ -20,7 +20,8 @@
 	<string>2.7.0</string>
 	<key>CFBundleVersion</key>
 	<string>64</string>
-	<!-- tubehaus://open?url=<a YouTube link>: what the share extension hands over -->
+	<!-- samplehaus://open?url=<a YouTube link>: what the share extension hands over.
+	Its own scheme: with tubehaus:// here too, iOS would open one of the two apps at random -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -28,7 +29,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>tubehaus</string>
+				<string>samplehaus</string>
 			</array>
 		</dict>
 	</array>

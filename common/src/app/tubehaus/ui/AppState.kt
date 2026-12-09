@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.tubehaus.data.Store
 import app.tubehaus.sampling.store.SamplingFileStore
+import app.tubehaus.waveform.WaveformModel
 import app.tubehaus.engine.InnerTube
 import app.tubehaus.engine.Remote
 import app.tubehaus.engine.Video
@@ -92,6 +93,8 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
         InnerTube.identityFile = platform.dataDir / "identity.json"
         Remote.clientsFile = platform.dataDir / "clients.json"
         Remote.restoreClients()
+        // das Diagnoseprotokoll (AppLog) liegt neben den Daten, damit Fehlerursachen lesbar bleiben
+        AppLog.init(platform.dataDir)
     }
 
     @Volatile private var filling = false
@@ -261,6 +264,8 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
     val serverCast by lazy { ServerCast(this) }
     /** the player in use: this device's own, or a TV's while casting */
     val player by lazy { SwitchPlayer(platform.player, scope) }
+    /** SampleHaus: die Farbwelle des offenen Videos (die Waveform-Erweiterung als App-Funktion) */
+    val waveforms by lazy { WaveformModel(platform, player, scope) }
     val casting by lazy { Casting(this) }
     val playback = Playback(this)
     /** videos saved to watch without internet */

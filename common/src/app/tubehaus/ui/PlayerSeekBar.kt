@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,8 @@ internal fun SeekBar(app: AppState, st: PlayerState, dragging: Float?, onDrag: (
     val chapters = app.playback.chapters
     val board = app.playback.storyboard
     val live = app.playback.video?.live == true
+    // die Sampling-Notizen beobachten: ein neuer Punkt erscheint sofort, auch bei Pause
+    val sampling by app.sampling.store.data.collectAsState()
     val heat = app.playback.details?.heat?.takeIf { app.store.settings.value.heatmap && !live }
     Track(
         // live at the edge (the player stays a few seconds behind it): at the right end, not wandering with the buffer
@@ -81,9 +84,9 @@ internal fun SeekBar(app: AppState, st: PlayerState, dragging: Float?, onDrag: (
         modifier = Modifier.fillMaxWidth(),
         // Kapitelmarken und die Sampling-Notizen dieses Videos als Punkte auf der Leiste
         marks = chapters.drop(1).map { it.startMs.toFloat() / st.durationMs } +
-            app.sampling.store.data.value.history[sampleSongKey(app.playback.video?.id ?: "")].orEmpty()
+            sampling.history[sampleSongKey(app.playback.video?.title ?: "")].orEmpty()
                 .mapNotNull { parseTimestamp(it.timestamp) }
-                .map { it * 1000f / st.durationMs },
+                .map { (it * 1000.0 / st.durationMs).toFloat() },
         heat = heat?.points ?: emptyList(),
         spans = if (live || !app.store.settings.value.sponsor) emptyList() else app.playback.segments.map { s ->
             (s.startMs.toFloat() / st.durationMs)..(s.endMs.toFloat() / st.durationMs) to Color(SponsorBlock.color(s.category))

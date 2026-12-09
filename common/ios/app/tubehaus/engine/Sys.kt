@@ -36,6 +36,35 @@ object Sys {
         (iso.dateFromString(s) ?: isoFraction.dateFromString(s))?.timeIntervalSince1970?.toLong()
 
     fun today(): String = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }.stringFromDate(NSDate())
+
+    /** "7.12.2026", wie toLocaleDateString("de-DE") der Sample-Notes-Erweiterung */
+    fun deDate(ms: Long): String = NSDateFormatter().apply {
+        locale = NSLocale(localeIdentifier = "de_DE")
+        dateFormat = "d.M.yyyy"
+    }.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+
+    /** "07.12.26, 21:45", wie toLocaleString("de-DE", kurz/kurz) der Sample-Notes-Erweiterung */
+    fun deDateTime(ms: Long): String = NSDateFormatter().apply {
+        locale = NSLocale(localeIdentifier = "de_DE")
+        dateFormat = "dd.MM.yy, HH:mm"
+    }.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+
+    /** "2026-12-08", für Backup-Dateinamen (wie backupFileName() in backup.js) */
+    fun ymd(ms: Long): String = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }
+        .stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+
+    /** "07.12.2026 21:45", die Kopfzeile eines Backups (wie der stamp in buildBackupMarkdown) */
+    fun deStamp(ms: Long): String = NSDateFormatter().apply {
+        locale = NSLocale(localeIdentifier = "de_DE")
+        dateFormat = "dd.MM.yyyy HH:mm"
+    }.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+
+    /** "2145", für die Snapshot-Backup-Dateinamen ("-HHMM-snapshot.md") */
+    fun hmFile(ms: Long): String = NSDateFormatter().apply { dateFormat = "HHmm" }
+        .stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+
+    /** "2026-12-08T05:49:00.123Z", wie new Date().toISOString() (createdAt im Backup) */
+    fun isoUtc(ms: Long): String = isoFraction.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
     /** the hour of the day here, 0..23 */
     fun hour(): Int = NSDateFormatter().apply { dateFormat = "H" }.stringFromDate(NSDate()).toIntOrNull() ?: 12
 

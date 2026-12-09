@@ -149,15 +149,36 @@ internal fun Comments(app: AppState, token: String, info: Details? = app.playbac
 }
 
 /** big: phones show related videos as full-width cards, wide screens as rows with larger pictures */
-internal fun LazyListScope.related(app: AppState, big: Boolean, thumb: Dp = 200.dp, heading: Boolean = false) {
+internal fun LazyListScope.related(
+    app: AppState, big: Boolean, thumb: Dp = 200.dp, heading: Boolean = false,
+    /** Vorschlaege hinter einem aufklappbaren Titel (Standard: zu); ohne onToggleSuggestions immer offen */
+    suggestionsOpen: Boolean = true, onToggleSuggestions: (() -> Unit)? = null,
+) {
     val pb = app.playback
     val queue = pb.queue
     // the list that is playing (a playlist, a Mix, your queue) gets a box of its own above the related videos
     val boxed = queue.isNotEmpty() || pb.list.size > 1 && pb.list.any { it.id == pb.video?.id }
     if (boxed) item(key = "list") { ListBox(app, thumb, if (big) 360.dp else 520.dp) }
     if (app.store.settings.value.hideRelated) return
+    // die Videovorschlaege aufklappbar, standardmaessig zu; die Playlist darueber bleibt immer sichtbar
+    if (onToggleSuggestions != null) {
+        item(key = "suggestions") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(8.dp)).tvClickable(RoundedCornerShape(8.dp)) { onToggleSuggestions() }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tr("Suggestions"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Icon(Sym.KeyboardArrowDown.outline, tr("Suggestions"),
+                    Modifier.graphicsLayer { rotationZ = if (suggestionsOpen) 180f else 0f })
+            }
+        }
+        if (!suggestionsOpen) return
+    }
     // a phone's list under the video starts with its name, so it reads apart from the video's own details
-    if (heading && !boxed) item(key = "upnext") { SectionTitle(tr("Up next")) }
+    if (heading && !boxed && onToggleSuggestions == null) item(key = "upnext") { SectionTitle(tr("Up next")) }
     val d = pb.details ?: run { items(4) { BoneVideo(big, thumb) }; return }
     val pages = pb.related
     val hidden = app.store.taste.value.hiddenChannels.toSet()

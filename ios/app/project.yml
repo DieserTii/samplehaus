@@ -7,8 +7,9 @@ options:
     iOS: "16.0"
 settings:
   base:
-    # the app's bundle id; the share extension's is this + ".share"
-    APP_BUNDLE_ID: io.github.biolend83.tubehaus
+    # the app's bundle id; the share extension's is this + ".share".
+    # Not TubeHaus's id: SampleHaus installs beside it, over nothing (a shared id would replace it)
+    APP_BUNDLE_ID: io.github.biolend83.samplehaus
 targets:
   SampleHaus:
     type: application
@@ -16,6 +17,7 @@ targets:
     sources:
       - App.swift
       - Translator.swift
+      - AudioTap.swift
       - Assets.xcassets
       # the YouTube engine, built in (a newer one may sit in Files → On My iPad → TubeHaus)
       - path: ../engine/engine.js
@@ -34,6 +36,9 @@ targets:
       - path: ../../common/fonts/PretendardVariable.ttf
         buildPhase: resources
       - path: ../../common/fonts/Pretendard-OFL.txt
+        buildPhase: resources
+      # SampleHaus: das eigene Zeichen im Bund (dasselbe Bild wie das App-Icon), fuer das In-App-Logo
+      - path: logo.png
         buildPhase: resources
     dependencies:
       - target: SampleHausShare
@@ -85,3 +90,18 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
+
+# the app's scheme, as a shared scheme: it survives every `xcodegen generate` and Xcode
+# always has an active scheme (otherwise: "Cannot clean build folder without an active scheme")
+schemes:
+  SampleHaus:
+    build:
+      targets:
+        SampleHaus: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: []
+    archive:
+      config: Release

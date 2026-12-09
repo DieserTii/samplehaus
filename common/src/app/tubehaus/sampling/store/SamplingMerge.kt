@@ -1,5 +1,6 @@
 package app.tubehaus.sampling.store
 
+import app.tubehaus.sampling.model.Dopeness
 import app.tubehaus.sampling.model.SamplingNote
 
 object SamplingMerge {
@@ -62,4 +63,17 @@ object SamplingMerge {
     /** Abgelaufene Tombstones aufraeumen (beim Sync oder App-Start). */
     fun pruneTombstones(tombstones: Map<String, Long>, now: Long) =
         tombstones.filterValues { now - it < TOMBSTONE_TTL_MS }
+
+    /**
+     * Dopeness-Bewertungen zusammenfuehren: je Song gewinnt die neuere Aenderung (at),
+     * 0 Sterne heben die Bewertung auf. Fehlt "ratings" (alte Gegenstelle), bleibt alles stehen.
+     */
+    fun mergeRatings(a: Map<String, Dopeness>, b: Map<String, Dopeness>): Map<String, Dopeness> {
+        val out = HashMap(a)
+        for ((key, r) in b) {
+            val old = out[key]
+            if (old == null || r.at > old.at) out[key] = r
+        }
+        return out.filterValues { it.stars in 1..5 }
+    }
 }

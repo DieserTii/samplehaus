@@ -283,6 +283,8 @@ data class Settings(
     val tvMode: Int = 0,
     /** dark theme: the video's colours glow softly around it, as on YouTube */
     val ambient: Boolean = true,
+    /** SampleHaus: die Farbwelle des Videos (aus der Waveform-Erweiterung): "" aus, "player" im Player, "below" unter dem Video */
+    val waveform: String = "player",
     /** the video playing, in the list box beside the video: a plain highlight instead of the neon frame */
     val noNeon: Boolean = false,
     /** the "Most replayed" wave over the seek bar */

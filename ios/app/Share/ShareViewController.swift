@@ -22,7 +22,7 @@ final class ShareViewController: UIViewController {
             }
         }
         if let link = text.lazy.compactMap(youTubeLink).first,
-           var open = URLComponents(string: "tubehaus://open") {
+           var open = URLComponents(string: "samplehaus://open") {
             open.queryItems = [URLQueryItem(name: "url", value: link)]
             if let url = open.url { openApp(url) }
         }

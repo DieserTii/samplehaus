@@ -236,6 +236,8 @@ private fun PhoneBody(app: AppState, v: Video, list: androidx.compose.foundation
     var transcriptOpen by remember(v.id) { mutableStateOf(false) }
     // the description too slides up over the space under the video, which stays in sight and playing
     var descOpen by remember(v.id) { mutableStateOf(false) }
+    // die Videovorschlaege bleiben zugeklappt, bis man sie aufmacht (eine Playlist bleibt offen)
+    var suggestionsOpen by remember(v.id) { mutableStateOf(false) }
     val hasCaptions = !pb.stream?.captions.isNullOrEmpty()
     LaunchedEffect(pb.transcriptAsked) {
         if (!pb.transcriptAsked) return@LaunchedEffect
@@ -255,7 +257,8 @@ private fun PhoneBody(app: AppState, v: Video, list: androidx.compose.foundation
             item { PlayerNotes(app) }
             under(app, v, openDescription = { commentsOpen = false; transcriptOpen = false; descOpen = true })
             if (token != null) item { CommentsTeaser(token, app.playback.details?.commentsCount.orEmpty().takeIf { !app.store.settings.value.calm }.orEmpty()) { commentsOpen = true } }
-            related(app, big = cards, thumb = 160.dp, heading = !cards)
+            related(app, big = cards, thumb = 160.dp, heading = !cards,
+                suggestionsOpen = suggestionsOpen, onToggleSuggestions = { suggestionsOpen = !suggestionsOpen })
         }
         androidx.compose.animation.AnimatedVisibility(
             commentsOpen && token != null,

@@ -3,7 +3,9 @@ package app.tubehaus.ui
 import app.tubehaus.engine.Dislikes
 import app.tubehaus.engine.Details
 import app.tubehaus.sampling.ui.SamplingPanel
-import app.tubehaus.sampling.ui.SamplingSheet
+import app.tubehaus.waveform.WaveformSection
+import app.tubehaus.waveform.WaveformStrip
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -102,7 +104,18 @@ fun WatchScreen(app: AppState) {
     // the transcript: a tab beside the video (wide) or a panel over the space under it (phone)
     var transcriptOpen by remember(v.id) { mutableStateOf(false) }
     var descOpen by remember(v.id) { mutableStateOf(false) }
+    // die Videovorschlaege bleiben zugeklappt, bis man sie aufmacht (eine Playlist bleibt offen)
+    var suggestionsOpen by remember(v.id) { mutableStateOf(false) }
     val hasCaptions = !pb.stream?.captions.isNullOrEmpty()
+    // SampleHaus: die Farbwelle des Videos (Port der Waveform-Erweiterung): im Player oder unter dem Video
+    val wfSetting = app.store.settings.state.collectAsState().value.waveform
+    val pstate by app.player.state.collectAsState()
+    LaunchedEffect(v.id, wfSetting, pstate.durationMs, app.platform.onWifi) {
+        // im WLAN wird automatisch vorab berechnet, im Mobilfunknetz nur auf Knopfdruck
+        if (wfSetting != "off" && app.platform.canWaveform) app.waveforms.open(v.id, pstate.durationMs, app.platform.onWifi)
+    }
+    // das Verlassen der Seite stoppt die Analyse (der Zwischenstand ist pro Stück gesichert)
+    DisposableEffect(v.id) { onDispose { app.waveforms.close() } }
     // TV: the video plays on this page, beside what's next; OK on the video fills the screen
     // and Back comes back here (it used to fill the screen by itself, which got in the way)
     // which list the mouse wheel moves: the list box or the page (WheelLatch)
@@ -140,6 +153,9 @@ fun WatchScreen(app: AppState) {
             if (theater) Box(Modifier.fillMaxWidth().heightIn(max = tallest).background(Color.Black), contentAlignment = Alignment.Center) {
                 PlayerBox(app, size = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = true))
             }
+            // SampleHaus: die Farbwelle (Einstellung "player") liegt direkt unter dem Videofenster,
+            // nicht mehr als Overlay darueber (da verdeckte sie die Progressbar)
+            if (theater && app.platform.canWaveform && wfSetting == "player") WaveformStrip(app, Modifier.fillMaxWidth().padding(top = 6.dp, start = 10.dp, end = 10.dp))
             // tablets and the desktop: the video and its details on the left; up next or the comments on the right
             Row(Modifier.fillMaxWidth().weight(1f)) {
                 if (tablet) {
@@ -147,6 +163,8 @@ fun WatchScreen(app: AppState) {
                     // the description, buttons and channel move into the panel (Details)
                     Column(Modifier.weight(1f).fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.Center) {
                         PlayerBox(app, sideGestures = true)
+                        if (app.platform.canWaveform && wfSetting == "player") WaveformStrip(app, Modifier.fillMaxWidth().padding(top = 6.dp, start = 10.dp, end = 10.dp))
+                        if (app.platform.canWaveform && wfSetting == "below") WaveformSection(app)
                         if (set.underVideo != 2) Text(titleOf(v, app), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 10.dp))
                     }
@@ -159,6 +177,8 @@ fun WatchScreen(app: AppState) {
                         // no taller than theater mode's: in a very wide window the full width at 16:9 was taller than the window,
                         // with the player's buttons below the bottom edge (#327)
                         if (!theater) item { Box(Modifier.clip(RoundedCornerShape(12.dp))) { PlayerBox(app, size = Modifier.widthIn(max = tallest * ratio).fillMaxWidth().aspectRatio(ratio)) } }
+                        if (!theater && app.platform.canWaveform && wfSetting == "player") item { WaveformStrip(app, Modifier.fillMaxWidth().padding(top = 6.dp, start = 10.dp, end = 10.dp)) }
+                        if (!theater && app.platform.canWaveform && wfSetting == "below") item { WaveformSection(app) }
                         under(app, v, flush = true)
                         if (cp != null && token != null) {
                             item("chead") {
@@ -234,12 +254,15 @@ fun WatchScreen(app: AppState) {
                             } else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
                         }
                     })
+                if (app.platform.canWaveform && wfSetting == "player") WaveformStrip(app, Modifier.fillMaxWidth().padding(top = 6.dp, start = 10.dp, end = 10.dp))
+                if (app.platform.canWaveform && wfSetting == "below") WaveformSection(app)
                 Box(Modifier.fillMaxSize().riseIn(v.id)) {
                     LazyColumn(Modifier.fillMaxSize()) {
                         under(app, v, openDescription = { commentsOpen = false; transcriptOpen = false; descOpen = true })
                         if (token != null) item { CommentsTeaser(token, app.playback.details?.commentsCount.orEmpty().takeIf { !app.store.settings.value.calm }.orEmpty()) { commentsOpen = true } }
                         // phones: full-width cards; an upright tablet: rows with a larger picture
-                        if (narrow) related(app, big = true) else related(app, big = false, thumb = 240.dp)
+                        if (narrow) related(app, big = true, suggestionsOpen = suggestionsOpen, onToggleSuggestions = { suggestionsOpen = !suggestionsOpen })
+                        else related(app, big = false, thumb = 240.dp, suggestionsOpen = suggestionsOpen, onToggleSuggestions = { suggestionsOpen = !suggestionsOpen })
                     }
                     // the comments slide up over the space under the video, as on YouTube, and back
                     // down when closed; the video keeps playing above
@@ -647,7 +670,6 @@ private fun Actions(app: AppState, v: Video, has: (String) -> Boolean) {
     val disliked = v.id in lib.dislikes
     val saved = lib.wl.any { it.id == v.id }
     var pick by remember { mutableStateOf(false) }
-    var samplingOpen by remember { mutableStateOf(false) }
     val calm = app.store.settings.value.calm
     // the dislike count YouTube hides: Return YouTube Dislike's estimate
     var votes by remember(v.id) { mutableStateOf<Dislikes.Votes?>(null) }
@@ -699,21 +721,8 @@ private fun Actions(app: AppState, v: Video, has: (String) -> Boolean) {
         }
         if (has("download") && !v.live && app.platform.canDownload) item { DownloadChip(app, v) }
         if (!pb.stream?.captions.isNullOrEmpty() && !app.platform.tv) item { ActionChip(Sym.Transcript.outline, tr("Transcript")) { pb.transcriptAsked = true } }
-        // Sample-Notes: Notiz zum laufenden Video erfassen
-        item { ActionChip(Sym.Lyrics.outline, tr("Sample")) { samplingOpen = true } }
     }
     if (pick) PlaylistPicker(v, app) { pick = false }
-    if (samplingOpen) SamplingSheet(
-        store = app.sampling.store,
-        videoId = v.id,
-        source = "tubehaus",
-        title = pb.details?.title ?: v.title,
-        positionMs = { app.player.state.value.positionMs },
-        speed = { app.player.state.value.speed },
-        topTags = app.sampling.store.topTags(),
-        nowMillis = { app.sampling.nowMs() },
-        onDismiss = { samplingOpen = false },
-    )
 }
 
 /** Download → the percentage while it saves → Downloaded (it plays without internet) */
@@ -744,7 +753,7 @@ private fun ActionChip(icon: ImageVector, label: String, onClick: () -> Unit) {
 /** What sits under the video, by Settings → Under the video: everything, only the title, or nothing. */
 internal fun LazyListScope.under(app: AppState, v: Video, flush: Boolean = false, openDescription: (() -> Unit)? = null) {
     when (app.store.settings.value.underVideo) {
-        0 -> { item { Info(app, v, flush, openDescription) }; item { SmartCard(app, v) } }
+        0 -> item { Info(app, v, flush, openDescription) }
         1 -> item {
             Text(titleOf(v, app), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))

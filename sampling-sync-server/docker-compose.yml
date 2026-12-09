@@ -1,0 +1,15 @@
+services:
+  sampling-sync:
+    build: .
+    container_name: sampling-sync
+    restart: unless-stopped
+    ports:
+      - "8787:8080"
+    environment:
+      # Token, den App und Erweiterung als Header mitschicken.
+      # In der Datei .env neben dieser compose-Datei setzen:
+      #   SAMPLE_NOTES_TOKEN=<openssl rand -hex 32>
+      SAMPLE_NOTES_TOKEN: "${SAMPLE_NOTES_TOKEN:?Bitte in .env einen SAMPLE_NOTES_TOKEN setzen}"
+    volumes:
+      # haelt den zusammengefuehrten Stand (state.json)
+      - ./data:/data

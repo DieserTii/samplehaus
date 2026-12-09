@@ -9,14 +9,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.tubehaus.engine.Sys
+import app.tubehaus.engine.Video
 import app.tubehaus.sampling.model.SamplingNote
 import app.tubehaus.sampling.sync.ObsidianExporter
 import app.tubehaus.ui.AppState
 import app.tubehaus.ui.tr
 
-/** der Song-Schluessel, unter dem die Notizen dieses Videos liegen (wie beim Anlegen im SamplingSheet) */
-internal fun sampleSongKey(videoId: String): String = "tubehaus|https://youtu.be/" + videoId
+/** der Song-Schluessel, unter dem die Notizen dieses Songs liegen: getSongKey() aus shared.js der Erweiterung */
+internal fun sampleSongKey(title: String): String = title.trim().lowercase()
 
 /** "1:23" oder "1:02:03" -> Sekunden; null wenn unlesbar */
 internal fun parseTimestamp(s: String): Double? {
@@ -38,36 +41,94 @@ internal fun formatStamp(sec: Double): String {
 }
 
 /**
- * Die Samples direkt unter dem Video (anstelle der Kommentare): alle Notizen zu diesem Song
- * chronologisch auf der Zeitachse, antippbar zum Springen, bearbeitbar und loeschbar.
+ * Die Samples direkt unter dem Video (anstelle der Kommentare): oben das Erfassungsformular wie im
+ * Popup der Erweiterung, dauerhaft sichtbar; darunter alle Notizen dieses Songs, die neueste oben.
+ * Timestamp antippen springt im Video, Bearbeiten und Loeschen je Notiz.
  */
 @Composable
 fun SamplingPanel(app: AppState, videoId: String, title: String) {
     val scope = rememberCoroutineScope()
     val payload by app.sampling.store.data.collectAsState()
     val settings by app.sampling.settings.collectAsState()
-    // chronologisch auf der Zeitachse des Songs; ohne Timestamp nach dem Erfassungszeitpunkt
-    val notes = payload.history[sampleSongKey(videoId)].orEmpty()
-        .sortedWith(compareBy({ parseTimestamp(it.timestamp) ?: -1.0 }, { it.createdAt }))
+    // chronologisch, die neueste oben
+    val notes = payload.history[sampleSongKey(title)].orEmpty().sortedByDescending { it.createdAt }
 
-    var newOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf<SamplingNote?>(null) }
     var confirmDelete by remember { mutableStateOf<SamplingNote?>(null) }
+    // Batch-Export "Alle -> Obsidian": laeuft gerade? Ergebnis als Kurzmeldung
+    var obsidianBatch by remember { mutableStateOf("") }
+    var obsidianBusy by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Samples") + if (notes.isNotEmpty()) " (${notes.size})" else "",
                  fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
+            // Batch wie in der Erweiterung: alle noch nicht gesendeten Eintraege aller Songs,
+            // pro Eintrag eine eigene obsidian://-URI (kurze Links), danach als gesendet markieren
+            if (settings.vault.isNotBlank()) TextButton(enabled = !obsidianBusy, onClick = {
+                scope.launch {
+                    obsidianBusy = true
+                    obsidianBatch = "Sende…"
+                    val pending = app.sampling.store.allNotes().filter { !it.inObsidian }
+                    if (pending.isEmpty()) { obsidianBatch = "Alles schon in Obsidian"; obsidianBusy = false }
+                    else {
+                        val exporter = ObsidianExporter(
+                            app.platform::openExternal, settings.vault, settings.folder,
+                            settings.template.ifBlank { ObsidianExporter.DEFAULT_TEMPLATE },
+                        )
+                        val sent = mutableSetOf<String>()
+                        for (n in pending) {
+                            // wie beim erneuten Senden einer Notiz: Datum der Notiz, nicht das heutige
+                            val ok = exporter.export(
+                                n, n.dateTime.ifBlank { Sys.deDate(app.sampling.nowMs()) },
+                                dopenessText(app.sampling.store.rating(n.songKey)),
+                            )
+                            if (ok) {
+                                sent.add(n.id)
+                                delay(300) // Obsidian braucht einen Moment pro Link
+                            }
+                        }
+                        app.sampling.store.markObsidianSent(sent, app.sampling.nowMs())
+                        obsidianBatch = "${sent.size} von ${pending.size} gesendet"
+                        obsidianBusy = false
+                    }
+                }
+            }) { Text("Alle → Obsidian") }
+            if (obsidianBatch.isNotEmpty()) Text(obsidianBatch, style = MaterialTheme.typography.labelSmall)
             TextButton(onClick = { settingsOpen = true }) { Text(tr("Settings")) }
-            Button(onClick = { newOpen = true }, modifier = Modifier.padding(start = 8.dp)) {
-                Text(tr("New note"))
-            }
         }
+        // das Erfassungsformular wie im Popup der Erweiterung: dauerhaft sichtbar, kein Aufklappen
+        val songKey = sampleSongKey(title)
+        SamplingNoteForm(
+            videoId = videoId,
+            title = title,
+            positionMs = { app.player.state.value.positionMs },
+            speed = { app.player.state.value.speed },
+            topTags = app.sampling.store.topTags(100),
+            nowMillis = { app.sampling.nowMs() },
+            onSave = { n -> scope.launch { saveNote(app, n) } },
+            onObsidian = if (settings.vault.isNotBlank()) { n ->
+                scope.launch {
+                    saveNote(app, n)
+                    // wie im Plugin: frisch gespeicherte Notizen bekommen das heutige Datum ins Markdown
+                    val ok = ObsidianExporter(
+                        app.platform::openExternal, settings.vault, settings.folder,
+                        settings.template.ifBlank { ObsidianExporter.DEFAULT_TEMPLATE },
+                    ).export(n, Sys.deDate(app.sampling.nowMs()), dopenessText(app.sampling.store.rating(songKey)))
+                    if (ok) app.sampling.store.upsert(n.copy(inObsidian = true, updatedAt = app.sampling.nowMs()))
+                }
+            } else null,
+            keyFormat = settings.keyFormat,
+            bpmCenter = when (settings.bpmRange) { "hiphop" -> 90.0; "dance" -> 128.0; else -> 100.0 },
+            extractAudio = app.platform::extractAudio,
+            rating = app.sampling.store.rating(songKey),
+            onRating = { stars -> scope.launch { app.sampling.store.setRating(songKey, stars, app.sampling.nowMs()) } },
+        )
         if (notes.isEmpty()) {
             Text(tr("No samples yet"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                 modifier = Modifier.padding(top = 4.dp))
+                 modifier = Modifier.padding(top = 8.dp))
         }
         for (n in notes) {
             NoteRow(
@@ -75,10 +136,14 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
                 canObsidian = settings.vault.isNotBlank(),
                 onSeek = { sec -> app.player.seekTo((sec * 1000).toLong()) },
                 onObsidian = {
-                    ObsidianExporter(
+                    // wie im Plugin beim erneuten Senden: Datum der Notiz, nicht das heutige
+                    val ok = ObsidianExporter(
                         app.platform::openExternal, settings.vault, settings.folder,
                         settings.template.ifBlank { ObsidianExporter.DEFAULT_TEMPLATE },
-                    ).export(n, fileNameOf(n))
+                    ).export(n, n.dateTime.ifBlank { Sys.deDate(app.sampling.nowMs()) }, dopenessText(app.sampling.store.rating(n.songKey)))
+                    if (ok) scope.launch {
+                        app.sampling.store.upsert(n.copy(inObsidian = true, updatedAt = app.sampling.nowMs()))
+                    }
                 },
                 onEdit = { edit = n },
                 onDelete = { confirmDelete = n },
@@ -87,17 +152,6 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
         }
     }
 
-    if (newOpen) SamplingSheet(
-        store = app.sampling.store,
-        videoId = videoId,
-        source = "tubehaus",
-        title = title,
-        positionMs = { app.player.state.value.positionMs },
-        speed = { app.player.state.value.speed },
-        topTags = app.sampling.store.topTags(),
-        nowMillis = { app.sampling.nowMs() },
-        onDismiss = { newOpen = false },
-    )
     edit?.let { n ->
         EditNoteDialog(
             n = n,
@@ -131,6 +185,19 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
     if (settingsOpen) SamplingSettingsSheet(app, onDismiss = { settingsOpen = false })
 }
 
+/**
+ * Eine neue Notiz speichern und das Video in die Playlist "kommentiert" legen: jedes Video,
+ * zu dem es eine Notiz gibt, laesst sich so in der Bibliothek wiederfinden.
+ */
+private suspend fun saveNote(app: AppState, n: SamplingNote) {
+    app.sampling.store.upsert(n)
+    val v = app.playback.video ?: return
+    val id = app.store.lib.value.playlists.entries
+        .firstOrNull { it.value.title.trim().equals("kommentiert", ignoreCase = true) }?.key
+        ?: app.store.newPlaylist("kommentiert", v)
+    if (!app.store.inList(id, v.id)) app.store.setInList(id, v, true)
+}
+
 @Composable
 private fun NoteRow(
     n: SamplingNote,
@@ -148,7 +215,7 @@ private fun NoteRow(
                  modifier = Modifier.clickable(onClick = { parseTimestamp(n.timestamp)?.let(onSeek) }))
             if (n.bpm.isNotBlank()) Text("  ·  ${n.bpm} BPM", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (n.musicKey.isNotBlank()) Text("  ·  ${n.musicKey}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            if (n.speed.isNotBlank() && n.speed != "1x") Text("  ·  ${n.speed}", fontSize = 12.sp)
+            if (n.speed.isNotBlank() && n.speed != "1") Text("  ·  ${n.speed}×", fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             if (canObsidian) TextButton(onClick = onObsidian) { Text(tr("Obsidian")) }
             TextButton(onClick = onEdit) { Text(tr("Edit")) }
@@ -157,7 +224,9 @@ private fun NoteRow(
         if (n.tags.isNotBlank()) Text(n.tags, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
              modifier = Modifier.padding(top = 2.dp))
         if (n.notes.isNotBlank()) Text(n.notes, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-        if (n.dateTime.isNotBlank()) Text(n.dateTime, fontSize = 11.sp,
+        if (n.dateTime.isNotBlank() || n.inObsidian) Text(
+            n.dateTime.ifBlank { "-" } + if (n.inObsidian) " · ✅ in Obsidian" else "",
+            fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     }
 }
@@ -176,7 +245,7 @@ private fun EditNoteDialog(
     var bpm by remember { mutableStateOf(n.bpm) }
     var musicKey by remember { mutableStateOf(n.musicKey) }
     var notes by remember { mutableStateOf(n.notes) }
-    val selected = remember { mutableStateListOf<String>().also { addAll(n.tags.split(',').map(String::trim).filter(String::isNotEmpty)) } }
+    val selected = remember { mutableStateListOf<String>().also { it.addAll(n.tags.split(' ', ',').map(String::trim).filter(String::isNotEmpty)) } }
 
     AlertDialog(
         onDismissRequest = onCancel,
@@ -185,21 +254,21 @@ private fun EditNoteDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(ts, { ts = it }, label = { Text(tr("Timestamp")) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (tag in topTags.filter { it.startsWith(tags, true) }.take(8)) {
+                    for (tag in topTags.filter { it !in selected }.take(8)) {
                         FilterChip(
                             selected = tag in selected,
                             onClick = {
-                                if (tag in selected) { selected.remove(tag); tags = selected.joinToString(",") }
-                                else { selected.add(tag); tags = selected.joinToString(",") }
+                                if (tag in selected) { selected.remove(tag); tags = selected.joinToString(" ") }
+                                else { selected.add(tag); tags = selected.joinToString(" ") }
                             },
                             label = { Text(tag) },
                         )
                     }
                 }
                 OutlinedTextField(tags, {
-                    tags = it
+                    tags = autoHash(it)
                     selected.clear()
-                    selected.addAll(it.split(',').map(String::trim).filter(String::isNotEmpty))
+                    selected.addAll(it.split(' ', ',').map(String::trim).filter(String::isNotEmpty))
                 }, label = { Text(tr("Tags")) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(bpm, { bpm = it }, label = { Text("BPM") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -220,8 +289,3 @@ private fun EditNoteDialog(
         dismissButton = { TextButton(onClick = onCancel) { Text(tr("Cancel")) } },
     )
 }
-
-/** der Dateiname im Vault: Titel gesaeubert, plus Timestamp zum Eindeutigmachen */
-private fun fileNameOf(n: SamplingNote): String =
-    (n.title.ifBlank { "Sample" }).replace(Regex("""[\\/:*?"<>|#%]"""), "").trim().take(50) +
-        " - " + (parseTimestamp(n.timestamp)?.let { formatStamp(it) } ?: n.timestamp).replace(":", ".")

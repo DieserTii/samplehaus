@@ -71,6 +71,19 @@ internal fun ColumnScope.SettingsPages(app: AppState, pageState: androidx.compos
                     app.store.settings.update { it.copy(ambient = !ambient) }
                 }
             }
+            if (app.platform.canWaveform) {
+                // SampleHaus: die Farbwelle aus der Waveform-Erweiterung: im Player, unter dem Video oder aus
+                val wf = app.store.settings.state.collectAsState().value.waveform
+                SheetRow(Sym.BarChart.outline, tr("Waveform"), when (wf) {
+                    "below" -> tr("Under the video")
+                    "" -> tr("Off")
+                    else -> tr("In the player")
+                }) {
+                    val order = listOf("player", "below", "")
+                    val cur = order.indexOf(wf).takeIf { it >= 0 } ?: 0
+                    app.store.settings.update { it.copy(waveform = order[(cur + 1) % order.size]) }
+                }
+            }
             if (!app.playback.stream?.captions.isNullOrEmpty()) {
                 SheetRow(Sym.ClosedCaption.fill, tr("Captions"), st.captions?.let { c -> st.captionsTranslated?.let { l -> tr("Auto-translate") + " (" + langName(l) + ")" } ?: c.name } ?: tr("Off")) { page = "c" }
                 if (!pb.music && !app.platform.tv) SheetRow(Sym.Transcript.outline, tr("Transcript"), "") { pb.transcriptAsked = true; dismiss() }

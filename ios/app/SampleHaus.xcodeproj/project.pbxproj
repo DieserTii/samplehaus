@@ -13,8 +13,10 @@
 		3E0DF0E7922BF347E193445D /* yt.solver.core.min.js in Resources */ = {isa = PBXBuildFile; fileRef = 37CADE12ACF3479F87023B8C /* yt.solver.core.min.js */; };
 		483FAA306F4478BE908CF4E4 /* SampleHausShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0FE0D89C406355958603B2B1 /* SampleHausShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5C1ECB02E9AF8301875CF379 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3DC7DEF13ECFA15EBFDB4402 /* Assets.xcassets */; };
+		8B94AE914C47DEADFB90C247 /* AudioTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 782FC050D67E58FE28960698 /* AudioTap.swift */; };
 		AA3618B410D27759EC967176 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D518E976F829ACC7AA462621 /* ShareViewController.swift */; };
 		AB71CA144B10EEDEDFD927DC /* sabr-page.js in Resources */ = {isa = PBXBuildFile; fileRef = B4B09603FDEEB4D6E348280E /* sabr-page.js */; };
+		B0B2E92C06A58DDDDCFA40DF /* logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 9BBA75DDB53E056133390629 /* logo.png */; };
 		B53F26D54CD321FA17D5E279 /* patch.js in Resources */ = {isa = PBXBuildFile; fileRef = F311E9FBF9E7BFB3E6D15753 /* patch.js */; };
 		B88972C0B8A20C028E8CBC9F /* TubeHausKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0BAAB0AE26B2C449FF9E7013 /* TubeHausKit.framework */; };
 		BF9E84CDA15ED790A6F7B3D9 /* Translation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D06DCE13A77BDB782E551A4 /* Translation.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
@@ -53,7 +55,9 @@
 		1D06DCE13A77BDB782E551A4 /* Translation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Translation.framework; path = System/Library/Frameworks/Translation.framework; sourceTree = SDKROOT; };
 		37CADE12ACF3479F87023B8C /* yt.solver.core.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = yt.solver.core.min.js; sourceTree = "<group>"; };
 		3DC7DEF13ECFA15EBFDB4402 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		782FC050D67E58FE28960698 /* AudioTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioTap.swift; sourceTree = "<group>"; };
 		7D2B7FE70CF8A0E06EEF6EED /* PretendardVariable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = PretendardVariable.ttf; sourceTree = "<group>"; };
+		9BBA75DDB53E056133390629 /* logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = logo.png; sourceTree = "<group>"; };
 		A3A343787B1694DC07669006 /* yt.solver.lib.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = yt.solver.lib.min.js; sourceTree = "<group>"; };
 		B3B90F9E8CFED9EA41356373 /* Translator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Translator.swift; sourceTree = "<group>"; };
 		B4B09603FDEEB4D6E348280E /* sabr-page.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sabr-page.js"; sourceTree = "<group>"; };
@@ -149,6 +153,8 @@
 			children = (
 				CA4286D8A7B6B8AF41E43A3F /* App.swift */,
 				3DC7DEF13ECFA15EBFDB4402 /* Assets.xcassets */,
+				782FC050D67E58FE28960698 /* AudioTap.swift */,
+				9BBA75DDB53E056133390629 /* logo.png */,
 				B3B90F9E8CFED9EA41356373 /* Translator.swift */,
 				4503328CA481107372760342 /* ejs */,
 				2B633A8CAE0B0D9ADE0228BF /* engine */,
@@ -252,6 +258,7 @@
 				CE665D27D10334289A9B7F50 /* Pretendard-OFL.txt in Resources */,
 				09EF8E57E10F483BFD6B45B3 /* PretendardVariable.ttf in Resources */,
 				D1A2112BBCAF5C5A2F875DCE /* engine.js in Resources */,
+				B0B2E92C06A58DDDDCFA40DF /* logo.png in Resources */,
 				B53F26D54CD321FA17D5E279 /* patch.js in Resources */,
 				AB71CA144B10EEDEDFD927DC /* sabr-page.js in Resources */,
 				3E0DF0E7922BF347E193445D /* yt.solver.core.min.js in Resources */,
@@ -291,6 +298,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2B7BAAD3DB3F1A4FA37AA691 /* App.swift in Sources */,
+				8B94AE914C47DEADFB90C247 /* AudioTap.swift in Sources */,
 				1EEAEA66B0F281728AB64B59 /* Translator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -318,7 +326,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				APP_BUNDLE_ID = io.github.biolend83.tubehaus;
+				APP_BUNDLE_ID = io.github.biolend83.samplehaus;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -432,7 +440,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				APP_BUNDLE_ID = io.github.biolend83.tubehaus;
+				APP_BUNDLE_ID = io.github.biolend83.samplehaus;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";

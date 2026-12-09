@@ -102,6 +102,9 @@ class IosPlayer : VideoPlayer {
     val av = AVPlayer()
     private val scope = MainScope()
     private var stream: Stream? = null
+
+    /** SampleHaus: der Stream des laufenden Videos, daraus liest die BPM-/Tonart-Erkennung ihr Audio-Format */
+    fun samplingStream(): Stream? = stream
     private var opts = PlayOptions()
     /** where to start once the item is ready (AVPlayer ignores a seek before that); -1 = done */
     private var startAt = -1L

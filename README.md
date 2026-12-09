@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Vibecoded:** This app was developed with the help of AI (Vibe, powered by GLM) — its features were designed, written and debugged in conversation with an AI coding assistant.
+
 <div align="center">
 
 ## 💖 Thank you, supporters
