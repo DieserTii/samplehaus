@@ -30,7 +30,7 @@ class ObsidianExporter(
     fun uriFor(note: SamplingNote, fileName: String): String {
         val body = percentEncode(render(note))
         return "obsidian://advanced-uri?vault=${percentEncode(vault)}" +
-            "&filepath=${percentEncode("$folder/$fileName")}&data=$body"
+            "&filepath=${percentEncode("$folder/$fileName")}&mode=append&createIfNotExists=true&data=$body"
     }
 
     fun export(note: SamplingNote, fileName: String) {
@@ -53,6 +53,12 @@ class ObsidianExporter(
     }
 
     companion object {
+        /** Dateiname wie in der Erweiterung (shared.js safeFileName), inkl. .md */
+        fun safeFileName(title: String): String {
+            val cleaned = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().trimEnd('.').take(80)
+            return cleaned.ifEmpty { "note" } + ".md"
+        }
+
         const val DEFAULT_TEMPLATE =
             "# {title}\n\n- Quelle: {source} - {timestamp} - {speed}\n- BPM: {bpm} - Tonart: {key}\n- [WhoSampled]({whosampled})\n\n{notes}\n\n{tags}\n\n---\n[bpm:: {bpm}]\n[key:: {key}]\n[url:: {url}]"
     }

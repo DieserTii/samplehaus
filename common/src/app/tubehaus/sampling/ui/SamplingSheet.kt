@@ -7,9 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.tubehaus.sampling.model.SamplingNote
 import app.tubehaus.sampling.store.SamplingStore
+import app.tubehaus.sampling.sync.ObsidianExporter
 import kotlin.random.Random
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -23,6 +25,9 @@ fun SamplingSheet(
     speed: Float,
     topTags: List<String>,          // 10 haeufigste Tags aus dem Store
     nowMillis: () -> Long,
+    openExternal: (String) -> Unit,  // app.platform::openExternal
+    vault: String,                   // Settings obsidianVault ("" = zuletzt genutzter Vault)
+    folder: String,                  // Settings obsidianFolder
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -32,6 +37,24 @@ fun SamplingSheet(
     var bpm by remember { mutableStateOf("") }
     var musicKey by remember { mutableStateOf("") }
     val selectedTags = remember { mutableStateListOf<String>() }
+
+    fun buildNote(sent: Boolean): SamplingNote {
+        val now = nowMillis()
+        return SamplingNote(
+            id = newId(now),
+            createdAt = now,
+            updatedAt = now,
+            inObsidian = sent,
+            title = title,
+            timestamp = formatTime(positionSec),
+            bpm = bpm, musicKey = musicKey,
+            speed = formatSpeed(speed),
+            tags = selectedTags.joinToString(","),
+            notes = notes,
+            related = source,
+            url = "https://youtu.be/" + videoId,
+        )
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -63,29 +86,33 @@ fun SamplingSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     scope.launch {
-                        val now = nowMillis()
-                        store.upsert(
-                            SamplingNote(
-                                id = newId(now),
-                                createdAt = now,
-                                updatedAt = now,
-                                title = title,
-                                timestamp = formatTime(positionSec),
-                                bpm = bpm, musicKey = musicKey,
-                                speed = formatSpeed(speed),
-                                tags = selectedTags.joinToString(","),
-                                notes = notes,
-                                related = source,
-                                url = "https://youtu.be/" + videoId,
-                            )
-                        )
+                        store.upsert(buildNote(sent = false))
                         onDismiss()
                     }
                 }) { Text("Speichern") }
                 OutlinedButton(onClick = { /* Phase 3: Analyse-Start */ }) { Text("BPM/Key") }
-                OutlinedButton(onClick = { /* Obsidian-Export, sobald die Settings vault/folder haben */ }) {
-                    Text("Obsidian")
-                }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        val note = buildNote(sent = true)
+                        store.upsert(note)
+                        ObsidianExporter(openExternal, vault, folder)
+                            .export(note, ObsidianExporter.safeFileName(title))
+                        onDismiss()
+                    }
+                }) { Text("Obsidian") }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        // Batch wie in der Erweiterung: pro Note eine URI (kurze Links), dann markieren
+                        val pending = store.allNotes().filter { !it.second.inObsidian }
+                        if (pending.isEmpty()) return@launch
+                        val exporter = ObsidianExporter(openExternal, vault, folder)
+                        for ((_, n) in pending) {
+                            exporter.export(n, ObsidianExporter.safeFileName(n.title.ifEmpty { title }))
+                            delay(300) // Obsidian braucht einen Moment pro Link
+                        }
+                        store.markObsidianSent(pending.map { it.second.id }.toSet(), nowMillis())
+                    }
+                }) { Text("Alle \u2192 Obsidian") }
             }
         }
     }

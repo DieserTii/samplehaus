@@ -361,6 +361,9 @@ data class Settings(
     val soundWidth: Int = 100,
     val soundBalance: Int = 0,
     val nightSound: Boolean = false,
+    /** SampleHaus: Obsidian-Vault und -Ordner fuer den Export der Sample-Notes ("" = zuletzt genutzter Vault) */
+    val obsidianVault: String = "",
+    val obsidianFolder: String = "Sampling-Inbox",
 )
 
 /** One day of watching, kept on this device only: seconds of video and music, per channel and artist. */

@@ -710,6 +710,9 @@ private fun Actions(app: AppState, v: Video, has: (String) -> Boolean) {
         speed = app.player.state.value.speed,
         topTags = app.sampling.store.topTags(),
         nowMillis = { app.sampling.nowMs() },
+        openExternal = { app.platform.openExternal(it) },
+        vault = app.store.settings.value.obsidianVault,
+        folder = app.store.settings.value.obsidianFolder,
         onDismiss = { samplingOpen = false },
     )
 }

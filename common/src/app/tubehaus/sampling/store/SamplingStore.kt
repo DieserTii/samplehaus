@@ -45,6 +45,21 @@ class SamplingStore(private val persist: suspend (SyncPayload) -> Unit) {
         apply(_data.value.copy(history = history, tombstones = tombs))
     }
 
+    /** alle Notizen mit ihrem Song-Key, chronologisch (aelteste zuerst) */
+    fun allNotes(): List<Pair<String, SamplingNote>> =
+        _data.value.history.entries.asSequence()
+            .flatMap { (k, list) -> list.sortedBy { it.createdAt }.map { k to it } }
+            .toList()
+
+    /** als "an Obsidian gesendet" markieren (inObsidian wie in der Browser-Erweiterung) */
+    suspend fun markObsidianSent(ids: Set<String>, now: Long) {
+        val current = _data.value
+        val history = current.history.mapValues { (_, list) ->
+            list.map { n -> if (n.id in ids) n.copy(inObsidian = true, updatedAt = now) else n }
+        }
+        apply(current.copy(history = history))
+    }
+
     suspend fun replaceMerged(incoming: SyncPayload) {
         val (history, tombs) = SamplingMerge.merge(
             _data.value.history, incoming.history, incoming.tombstones
