@@ -89,7 +89,7 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
                             )
                             if (ok) {
                                 sent.add(n.id)
-                                delay(300) // Obsidian braucht einen Moment pro Link
+                                delay(1000) // Obsidian verwirft Links, die zu schnell hintereinander kommen
                             }
                         }
                         app.sampling.store.markObsidianSent(sent, app.sampling.nowMs())
