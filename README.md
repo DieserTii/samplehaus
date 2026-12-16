@@ -108,9 +108,12 @@ unsigned .ipa on GitHub's macOS runners and tries it in the iPad simulator.
 ```sh
 ./gradlew :ios:linkReleaseFrameworkIosArm64     # the Kotlin side: TubeHausKit.framework
 brew install xcodegen
-cd ios/app && xcodegen generate                 # TubeHaus.xcodeproj
-xcodebuild -project TubeHaus.xcodeproj -scheme TubeHaus -sdk iphoneos -configuration Release   CODE_SIGNING_ALLOWED=NO                       # then zip Payload/TubeHaus.app as a .ipa
+mkdir -p ios/build/kit && cp -R ios/build/bin/iosArm64/releaseFramework/TubeHausKit.framework ios/build/kit/
+cd ios/app && xcodegen generate                 # SampleHaus.xcodeproj
+xcodebuild -project SampleHaus.xcodeproj -scheme SampleHaus -sdk iphoneos -configuration Release   CODE_SIGNING_ALLOWED=NO                       # then zip Payload/SampleHaus.app as a .ipa
 ```
+
+The whole .ipa step by step, including the zip: [docs/MAC-BUILDS.md](docs/MAC-BUILDS.md).
 
 The Android and desktop builds are explained on the
 [`android-app`](https://github.com/biolend83/tubehaus/tree/android-app) branch.

@@ -5,7 +5,7 @@ name: iPad
 # simulator and keeps screenshots and the log, as a check that it starts and draws.
 on:
   push:
-    branches: [ios-app]
+    branches: [SampleHaus]
     # the Apple TV app (tvos/) has its own workflow
     paths-ignore: ["tvos/**", ".github/workflows/tvos.yml"]
   workflow_dispatch:
@@ -39,20 +39,20 @@ jobs:
           cd ios/app && xcodegen generate
       - name: Build the app (unsigned)
         run: >-
-          xcodebuild -project ios/app/TubeHaus.xcodeproj -scheme TubeHaus -sdk iphoneos -configuration Release
+          xcodebuild -project ios/app/SampleHaus.xcodeproj -scheme SampleHaus -sdk iphoneos -configuration Release
           -derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-      - name: Package TubeHaus.ipa
+      - name: Package SampleHaus.ipa
         run: |
           set -e
-          app=build/xcode/Build/Products/Release-iphoneos/TubeHaus.app
-          test -x "$app/TubeHaus"
+          app=build/xcode/Build/Products/Release-iphoneos/SampleHaus.app
+          test -x "$app/SampleHaus"
           mkdir -p out/Payload && cp -R "$app" out/Payload/
-          cd out && zip -qr TubeHaus.ipa Payload && unzip -l TubeHaus.ipa | tail -3
-          du -h TubeHaus.ipa
+          cd out && zip -qr SampleHaus.ipa Payload && unzip -l SampleHaus.ipa | tail -3
+          du -h SampleHaus.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: TubeHaus-iPad
-          path: out/TubeHaus.ipa
+          name: SampleHaus-iPad
+          path: out/SampleHaus.ipa
           if-no-files-found: error
 
   simulator:
@@ -73,14 +73,14 @@ jobs:
         run: |
           brew install xcodegen
           (cd ios/app && xcodegen generate)
-          xcodebuild -project ios/app/TubeHaus.xcodeproj -scheme TubeHaus -sdk iphonesimulator -configuration Debug \
+          xcodebuild -project ios/app/SampleHaus.xcodeproj -scheme SampleHaus -sdk iphonesimulator -configuration Debug \
             -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
       - name: Run it on an iPad
         # stopped here if it hangs, so the screenshots taken so far still get uploaded
         timeout-minutes: 25
         run: |
           set -x
-          app=build/xcode/Build/Products/Debug-iphonesimulator/TubeHaus.app
+          app=build/xcode/Build/Products/Debug-iphonesimulator/SampleHaus.app
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPad' in x['name']))")
           xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$app"
@@ -116,9 +116,9 @@ jobs:
           xcrun simctl launch --terminate-running-process "$udid" io.github.biolend83.tubehaus -stress
           for i in $(seq -w 1 16); do sleep 8; xcrun simctl io "$udid" screenshot shots/5-stress-$i.png || echo "screenshot $i failed"; done
           xcrun simctl terminate "$udid" io.github.biolend83.tubehaus || true
-          xcrun simctl spawn "$udid" log show --last 8m --style compact --predicate 'process == "TubeHaus"' > shots/app.log 2>&1 || true
+          xcrun simctl spawn "$udid" log show --last 8m --style compact --predicate 'process == "SampleHaus"' > shots/app.log 2>&1 || true
           tail -60 shots/app.log
-          ls ~/Library/Logs/DiagnosticReports/ | grep -i tubehaus && cp ~/Library/Logs/DiagnosticReports/*TubeHaus* shots/ || echo "no crash report"
+          ls ~/Library/Logs/DiagnosticReports/ | grep -i samplehaus && cp ~/Library/Logs/DiagnosticReports/*SampleHaus* shots/ || echo "no crash report"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
