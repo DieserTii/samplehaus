@@ -82,6 +82,22 @@ class IosPlatform : Platform {
             ?.let { app.tubehaus.sampling.analyze.CapturedAudio(it.samples, it.rate) }
     }
     override val lastExtractError: String get() = IosAudioTap.lastError
+
+    /** SampleHaus: WAV-Export ueber dieselbe Block-Dekodierung wie die Analyse (AVAssetReader, 16-Bit-Mono) */
+    override val canExportWav: Boolean get() = true
+
+    /** SampleHaus: WAVs landen in Dateien/Dokumente/SampleHaus (in der Dateien-App zu sehen) */
+    override val wavDir: String get() = (folder(platform.Foundation.NSDocumentDirectory) / "SampleHaus").toString()
+
+    override suspend fun exportWav(startMs: Long, seconds: Int, destPath: String, onProgress: (Int) -> Unit): Boolean {
+        val s = player.samplingStream() ?: run {
+            // ohne Stream lief der Export gar nicht, und die Anzeige blieb ohne Grund
+            IosAudioTap.note("der Player hat kein Video geladen (Stream fehlt)")
+            AppLog.log("audio", "kein Stream im Player (samplingStream null)")
+            return false
+        }
+        return IosAudioTap.exportWav(s, startMs, seconds, destPath, onProgress)
+    }
     /** SampleHaus: das eigene Zeichen (logo.png im Bundle, dasselbe Bild wie das App-Icon), als Bitmap */
     override val logoBitmap: androidx.compose.ui.graphics.ImageBitmap? by lazy {
         // wie die Schrift: die Datei aus dem Bunde lesen und in ein Byte-Feld kopieren

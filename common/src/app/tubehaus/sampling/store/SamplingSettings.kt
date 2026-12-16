@@ -19,4 +19,6 @@ data class SamplingSettings(
     val keyFormat: String = "both",
     /** Tempo-Erkennung bevorzugt wie im Plugin: "hiphop" ~90, "default" ~100, "dance" ~128 BPM */
     val bpmRange: String = "default",
+    /** SampleHaus: eigener Ordner fuer den WAV-Export; leer = der Standard-Ordner der Plattform (Platform.wavDir) */
+    val wavPath: String = "",
 )

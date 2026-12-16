@@ -8,10 +8,15 @@ import app.tubehaus.ui.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import okio.Buffer
 import okio.FileSystem
 import okio.Path.Companion.toPath
+import platform.Foundation.NSData
+import platform.Foundation.NSFileHandle
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.create
 
 /** ein Stueck Ton: wo es in der Datei liegt, wie gross es ist, wie lange es spielt */
 private class Piece(val at: Long, val size: Long, val seconds: Double)
@@ -151,6 +156,115 @@ object IosAudioTap {
             AppLog.log("audio", lastError)
             return null
         }
+    }
+
+    /**
+     * WAV-Export: [seconds] Sekunden ab [startMs] aus [s] als 16-Bit-Mono-WAV nach [destPath].
+     * Dekodiert in Bloecken (je 120 s) wie extract() — so bleibt der Speicher klein und der
+     * Fortschritt sichtbar (onProgress: schon geschriebene Sekunden) — und schreibt die Samples
+     * sofort in die Datei; die Laengen im WAV-Kopf werden am Ende gepatcht. Das Ton-Ende vor
+     * [seconds] endet den Export frueh (was da ist, ist der Export), nur ein ganz leerer Export
+     * scheitert (lastError).
+     */
+    suspend fun exportWav(s: Stream, startMs: Long, seconds: Int, destPath: String, onProgress: (Int) -> Unit): Boolean {
+        lastError = ""
+        try {
+            val out = destPath.toPath()
+            out.parent?.let { FileSystem.SYSTEM.createDirectories(it) }
+            var rate = -1
+            var dataBytes = 0L
+            var done = 0
+            val blockLen = 120
+            // die Datei mit dem 44-Byte-Kopf anlegen (Rate noch offen, wird am Ende gepatcht)
+            FileSystem.SYSTEM.write(out) { write(wavHeader(44100), 0, 44) }
+            val handle = NSFileHandle.fileHandleForUpdatingAtPath(destPath)
+            if (handle == null) {
+                lastError = "Zieldatei nicht schreibbar"
+                AppLog.log("audio", lastError)
+                return false
+            }
+            try {
+                val ok = withContext(Dispatchers.Default) {
+                    var at = startMs
+                    while (done < seconds) {
+                        val len = minOf(blockLen, seconds - done)
+                        val snap = extract(s, at, len) { }
+                        if (snap == null) {
+                            if (dataBytes > 0L) break // Ton-Ende erreicht: was da ist, ist der Export
+                            return@withContext false  // lastError hat extract() gesetzt
+                        }
+                        if (rate <= 0) rate = snap.rate
+                        val bytes = wavBytes(snap.samples)
+                        handle.seekToEndOfFile()
+                        handle.writeData(bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) })
+                        dataBytes += bytes.size
+                        done += len
+                        at += len * 1000L
+                        onProgress(done.coerceAtMost(seconds))
+                    }
+                    if (dataBytes == 0L) {
+                        lastError = "kein Ton dekodiert"
+                        return@withContext false
+                    }
+                    // die echten Laengen in den Kopf schreiben (RIFF-, Rate- und Daten-Felder)
+                    fun le32(v: Long): ByteArray = byteArrayOf(
+                        (v and 0xff).toByte(), ((v shr 8) and 0xff).toByte(),
+                        ((v shr 16) and 0xff).toByte(), ((v shr 24) and 0xff).toByte())
+                    fun put(at: ULong, b: ByteArray) {
+                        handle.seek(toFileOffset = at)
+                        handle.writeData(b.usePinned { NSData.create(bytes = it.addressOf(0), length = b.size.toULong()) })
+                    }
+                    put(4uL, le32(36 + dataBytes))
+                    put(24uL, le32(rate.toLong()))
+                    put(28uL, le32(rate.toLong() * 2))
+                    put(40uL, le32(dataBytes))
+                    AppLog.log("audio", "WAV geschrieben: ${dataBytes / 1024} KB, ${rate} Hz, ${mmss(done.toDouble())}")
+                    true
+                }
+                return ok
+            } finally {
+                handle.closeFile()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastError = "Export: " + (e.message ?: e.toString())
+            AppLog.log("audio", lastError)
+            return false
+        }
+    }
+
+    /** 44-Byte-WAV-Kopf: PCM, 16-Bit, Mono, [rate] (die Laengen-Felder werden spaeter gepatcht) */
+    private fun wavHeader(rate: Int): ByteArray {
+        fun le32(v: Long) = byteArrayOf((v and 0xff).toByte(), ((v shr 8) and 0xff).toByte(), ((v shr 16) and 0xff).toByte(), ((v shr 24) and 0xff).toByte())
+        fun le16(v: Int) = byteArrayOf((v and 0xff).toByte(), ((v shr 8) and 0xff).toByte())
+        val h = ByteArray(44)
+        "RIFF".toByteArray().copyInto(h, 0)
+        le32(0).copyInto(h, 4)                       // Groesse: wird gepatcht
+        "WAVE".toByteArray().copyInto(h, 8)
+        "fmt ".toByteArray().copyInto(h, 12)
+        le32(16).copyInto(h, 16)
+        le16(1).copyInto(h, 20)                       // PCM
+        le16(1).copyInto(h, 22)                       // Mono
+        le32(rate.toLong()).copyInto(h, 24)
+        le32(rate.toLong() * 2).copyInto(h, 28)       // byte rate
+        le16(2).copyInto(h, 32)                       // Block-Align
+        le16(16).copyInto(h, 34)                      // Bits
+        "data".toByteArray().copyInto(h, 36)
+        le32(0).copyInto(h, 40)                       // Datenlaenge: wird gepatcht
+        return h
+    }
+
+    /** Mono-Float-Samples als 16-Bit-PCM (Little Endian, begrenzt auf [-1, 1]) */
+    private fun wavBytes(samples: FloatArray): ByteArray {
+        val out = ByteArray(samples.size * 2)
+        var i = 0
+        for (x in samples) {
+            val v = (x.coerceIn(-1f, 1f) * 32767f).toInt()
+            out[i++] = (v and 0xff).toByte()
+            out[i++] = ((v shr 8) and 0xff).toByte()
+        }
+        return out
     }
 
     /** die Verweise eines sidx-Kastens: (verschachtelt?, Groesse, Dauer) und wo der erste liegt (relativ zum Kasten) */

@@ -59,6 +59,8 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
     // Batch-Export "Alle -> Obsidian": laeuft gerade? Ergebnis als Kurzmeldung
     var obsidianBatch by remember { mutableStateOf("") }
     var obsidianBusy by remember { mutableStateOf(false) }
+    // WAV-Export (Ausschnitt oder ganze Datei) des laufenden Videos
+    var wavOpen by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -97,6 +99,8 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
                 }
             }) { Text("Alle → Obsidian") }
             if (obsidianBatch.isNotEmpty()) Text(obsidianBatch, style = MaterialTheme.typography.labelSmall)
+            // Ausschnitt (oder die ganze Datei) des laufenden Videos als WAV speichern
+            if (app.platform.canExportWav) TextButton(onClick = { wavOpen = true }) { Text("WAV") }
             TextButton(onClick = { settingsOpen = true }) { Text(tr("Settings")) }
         }
         // das Erfassungsformular wie im Popup der Erweiterung: dauerhaft sichtbar, kein Aufklappen
@@ -183,6 +187,7 @@ fun SamplingPanel(app: AppState, videoId: String, title: String) {
         )
     }
     if (settingsOpen) SamplingSettingsSheet(app, onDismiss = { settingsOpen = false })
+    if (wavOpen) WavExportDialog(app, title, "", { app.player.state.value.positionMs }) { wavOpen = false }
 }
 
 /**
