@@ -66,6 +66,10 @@ sealed interface Screen {
     data object Stats : Screen
     /** the TV home's recommendations as a page of their own, more coming as you go down */
     data object Recommended : Screen
+    /** the Samples library: every sampling note grouped by song, with search, tags and a jump into the video */
+    data object Samples : Screen
+    /** similar music to a video, from the Samples library's compass button on a song */
+    data class Similar(val videoId: String, val title: String) : Screen
     /** the bell: new uploads from the subscriptions since it was last opened */
     data object Notifications : Screen
     /** what a paid YouTube plan sells and TubeHaus does for free, each with its switch */

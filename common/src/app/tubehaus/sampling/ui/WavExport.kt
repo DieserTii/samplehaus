@@ -121,7 +121,7 @@ fun WavExportDialog(app: AppState, title: String, channel: String, positionMs: (
  * Windows-Stands): YouTube-Anhaenge wie "(Official Audio)" oder "[HD]" fallen weg, ebenso der
  * Kanalname am Ende; bleibt nichts Brauchbares uebrig, der Originaltitel.
  */
-private fun cleanSongTitle(title: String, channel: String = ""): String {
+internal fun cleanSongTitle(title: String, channel: String = ""): String {
     var t = title.trim()
     val ch = channel.trim().removeSuffix("- Topic").trim()
     if (ch.length >= 3) {
